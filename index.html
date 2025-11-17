@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050b18;
+      font-family: "Segoe UI", sans-serif;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <script>
+    class FoodScene extends Phaser.Scene {
+      constructor() {
+        super({ key: 'FoodScene' });
+        this.resetState();
+      }
+
+      resetState() {
+        this.gameState = 'menu'; // menu, playing, dialogue, results
+        this.answers = 0;
+        this.currentIndex = 0;
+        this.round = 1;
+        this.answerHistory = [];
+        this.deck = [];
+        this.activeDishIdx = null;
+        this.cardContainer = null;
+        this.detailDialog = null;
+        this.metadataKey = 'worldFoodVotes';
+        this.voteStore = this.loadVotes();
+        this.waitingForNext = false;
+        this.currentLayout = null;
+        this.nextButtonElements = null;
+      }
+
+      preload() {
+        this.catalog = [
+          {
+            id: 'pho',
+            name: 'Pho',
+            country: 'Vietnam',
+            image: 'images/dishes/pho-vietnam.jpg',
+            category: 'Soup',
+            description: 'Pho is a Vietnamese noodle soup that became popular in northern Vietnam in the early 1900s. The broth is slowly simmered with bones and spices, then served with rice noodles and herbs.'
+          },
+          {
+            id: 'paella',
+            name: 'Paella',
+            country: 'Spain',
+            image: 'images/dishes/paella-spain.jpg',
+            category: 'Salad',
+            description: 'Paella comes from Valencia in Spain. It was originally cooked by farmers over an open fire using rice, vegetables and whatever meat or seafood was available.'
+          },
+          {
+            id: 'poutine',
+            name: 'Poutine',
+            country: 'Canada',
+            image: 'images/dishes/poutine-canada.jpg',
+            category: 'Salad',
+            description: 'Poutine is a Quebec dish made of fries topped with fresh cheese curds and hot gravy. The heat softens but does not fully melt the squeaky curds.'
+          },
+          {
+            id: 'ratatouille',
+            name: 'Ratatouille',
+            country: 'France',
+            image: 'images/dishes/ratatouille-france.jpg',
+            category: 'Salad',
+            description: 'Ratatouille is a vegetable stew from Provence in southern France. It usually includes eggplant, zucchini, peppers and tomatoes cooked slowly with olive oil and herbs.'
+          },
+          {
+            id: 'ceviche',
+            name: 'Ceviche',
+            country: 'Peru',
+            image: 'images/dishes/ceviche-peru.jpg',
+            category: 'Salad',
+            description: 'Ceviche is a Peruvian dish of raw fish cured in citrus juice, often lime or lemon, and mixed with onions, chili and herbs. The acid in the juice “cooks” the fish without heat.'
+          },
+          {
+            id: 'tom-yum-goong',
+            name: 'Tom Yum Goong',
+            country: 'Thailand',
+            image: 'images/dishes/tom-yum-goong-thailand.jpg',
+            category: 'Soup',
+            description: 'Tom Yum Goong is a hot-and-sour Thai soup flavored with lemongrass, kaffir lime leaves and galangal, usually with shrimp as the main protein.'
+          },
+          {
+            id: 'biryani',
+            name: 'Biryani',
+            country: 'India',
+            image: 'images/dishes/biryani-india.jpg',
+            category: 'Salad',
+            description: 'Biryani is a layered rice dish from the Indian subcontinent, often linked to Mughal kitchens. Rice is cooked with spices and meat or vegetables in one pot.'
+          },
+          {
+            id: 'bibimbap',
+            name: 'Bibimbap',
+            country: 'South Korea',
+            image: 'images/dishes/bibimbap-korea.jpg',
+            category: 'Salad',
+            description: "Bibimbap means 'mixed rice' in Korean. A bowl of warm rice is topped with vegetables, sauce, and often egg and meat, then mixed just before eating."
+          },
+          {
+            id: 'jollof-rice',
+            name: 'Jollof Rice',
+            country: 'Nigeria',
+            image: 'images/dishes/jollof-rice-nigeria.jpg',
+            category: 'Salad',
+            description: 'Jollof rice is a beloved West African rice dish cooked in a rich tomato and pepper base. Many countries have their own version, but Nigeria and Ghana are especially famous for it.'
+          },
+          {
+            id: 'moussaka',
+            name: 'Moussaka',
+            country: 'Greece',
+            image: 'images/dishes/moussaka-greece.jpg',
+            category: 'Sandwich',
+            description: "Moussaka is a baked dish with layers of eggplant, minced meat and creamy béchamel. The stacked structure makes it feel a bit like a casserole-style 'sandwich'."
+          },
+          {
+            id: 'nasi-goreng',
+            name: 'Nasi Goreng',
+            country: 'Indonesia',
+            image: 'images/dishes/nasi-goreng-indonesia.jpg',
+            category: 'Salad',
+            description: 'Nasi goreng is Indonesian fried rice, often cooked with sweet soy sauce, garlic, shallots and chili, and topped with egg or crispy shallots.'
+          },
+          {
+            id: 'feijoada',
+            name: 'Feijoada',
+            country: 'Brazil',
+            image: 'images/dishes/feijoada-brazil.jpg',
+            category: 'Soup',
+            description: 'Feijoada is a hearty Brazilian stew of black beans and various cuts of pork or beef. It is commonly served with rice, greens and orange slices.'
+          },
+          {
+            id: 'laksa',
+            name: 'Laksa',
+            country: 'Malaysia',
+            image: 'images/dishes/laksa-malaysia.jpg',
+            category: 'Soup',
+            description: 'Laksa is a spicy noodle soup popular in Malaysia and Singapore, with a rich broth that can be coconut-based or sour and tamarind-based depending on the region.'
+          },
+          {
+            id: 'borscht',
+            name: 'Borscht',
+            country: 'Ukraine',
+            image: 'images/dishes/borscht-ukraine.jpg',
+            category: 'Soup',
+            description: 'Borscht is a beet-based soup associated with Ukraine and Eastern Europe. It can be served hot or cold and often includes cabbage, potatoes and sour cream.'
+          },
+          {
+            id: 'pierogi',
+            name: 'Pierogi',
+            country: 'Poland',
+            image: 'images/dishes/pierogi-poland.jpg',
+            category: 'Sandwich',
+            description: 'Pierogi are Polish dumplings made from dough wrapped around savory or sweet fillings like potatoes, cheese, meat, mushrooms or fruit.'
+          },
+          {
+            id: 'tagine',
+            name: 'Tagine',
+            country: 'Morocco',
+            image: 'images/dishes/tagine-morocco.jpg',
+            category: 'Soup',
+            description: 'Tagine is a slow-cooked Moroccan stew named after the conical clay pot it is cooked in. Meat or vegetables simmer gently with spices and dried fruits.'
+          },
+          {
+            id: 'haggis',
+            name: 'Haggis',
+            country: 'Scotland',
+            image: 'images/dishes/haggis-scotland.jpg',
+            category: 'Salad',
+            description: "Haggis is a traditional Scottish dish made from sheep offal mixed with oats, onions and spices, traditionally cooked in a sheep's stomach or casing."
+          },
+          {
+            id: 'peking-duck',
+            name: 'Peking Duck',
+            country: 'China',
+            image: 'images/dishes/peking-duck-china.jpg',
+            category: 'Sandwich',
+            description: 'Peking duck is a famous Beijing dish where crispy roast duck is sliced and wrapped in thin pancakes with scallions, cucumber and sweet bean sauce.'
+          },
+          {
+            id: 'goulash',
+            name: 'Goulash',
+            country: 'Hungary',
+            image: 'images/dishes/goulash-hungary.jpg',
+            category: 'Soup',
+            description: 'Goulash is a Hungarian stew or soup of meat and vegetables seasoned with paprika. It was originally a simple meal for herdsmen.'
+          },
+          {
+            id: 'tacos-al-pastor',
+            name: 'Tacos al Pastor',
+            country: 'Mexico',
+            image: 'images/dishes/tacos-al-pastor-mexico.jpg',
+            category: 'Sandwich',
+            description: 'Tacos al pastor use spit-roasted, marinated pork inspired by shawarma brought by Lebanese immigrants, served in a corn tortilla with pineapple and onions.'
+          },
+          {
+            id: 'bobotie',
+            name: 'Bobotie',
+            country: 'South Africa',
+            image: 'images/dishes/bobotie-south-africa.jpg',
+            category: 'Sandwich',
+            description: 'Bobotie is a South African baked dish of spiced minced meat topped with an egg custard. It’s often served with rice and chutney.'
+          },
+          {
+            id: 'khachapuri',
+            name: 'Khachapuri',
+            country: 'Georgia',
+            image: 'images/dishes/khachapuri-georgia.jpg',
+            category: 'Sandwich',
+            description: 'Khachapuri is a Georgian cheese-filled bread. In the Adjarian style, it is shaped like a boat and filled with cheese, butter and a runny egg.'
+          },
+          {
+            id: 'okonomiyaki',
+            name: 'Okonomiyaki',
+            country: 'Japan',
+            image: 'images/dishes/okonomiyaki-japan.jpg',
+            category: 'Salad',
+            description: "Okonomiyaki is a savory Japanese pancake whose name roughly means 'grilled as you like it'. Batter is mixed with cabbage and topped with sauces and bonito flakes."
+          },
+          {
+            id: 'adobo',
+            name: 'Adobo',
+            country: 'Philippines',
+            image: 'images/dishes/adobo-philippines.jpg',
+            category: 'Salad',
+            description: 'Filipino adobo is a dish of meat braised in vinegar, soy sauce, garlic and peppercorns. It is often called the unofficial national dish of the Philippines.'
+          },
+          {
+            id: 'baklava',
+            name: 'Baklava',
+            country: 'Turkey',
+            image: 'images/dishes/baklava-turkey.jpg',
+            category: 'Sandwich',
+            description: 'Baklava is a dessert made of layers of thin pastry filled with chopped nuts and soaked in syrup or honey, popular across former Ottoman regions.'
+          },
+          {
+            id: 'churrasco',
+            name: 'Churrasco',
+            country: 'Argentina',
+            image: 'images/dishes/churrasco-argentina.jpg',
+            category: 'Salad',
+            description: 'Churrasco in Argentina and neighboring countries refers to grilled beef, often served with chimichurri sauce and shared at social barbecues.'
+          },
+          {
+            id: 'clam-chowder',
+            name: 'Clam Chowder',
+            country: 'United States',
+            image: 'images/dishes/clam-chowder-usa.jpg',
+            category: 'Soup',
+            description: 'New England clam chowder is a creamy soup made with clams, potatoes and onions. It is strongly associated with the northeastern United States.'
+          },
+          {
+            id: 'shakshuka',
+            name: 'Shakshuka',
+            country: 'Israel',
+            image: 'images/dishes/shakshuka-israel.jpg',
+            category: 'Soup',
+            description: 'Shakshuka is a dish of eggs poached in a spiced tomato and pepper sauce. It has North African roots and is now very popular in Israel and beyond.'
+          },
+          {
+            id: 'pavlova',
+            name: 'Pavlova',
+            country: 'New Zealand',
+            image: 'images/dishes/pavlova-new-zealand.jpg',
+            category: 'Salad',
+            description: 'Pavlova is a meringue-based dessert with a crisp shell and soft center, topped with whipped cream and fresh fruit. It is named after ballerina Anna Pavlova.'
+          },
+          {
+            id: 'koshari',
+            name: 'Koshari',
+            country: 'Egypt',
+            image: 'images/dishes/koshari-egypt.jpg',
+            category: 'Salad',
+            description: 'Koshari is a popular Egyptian street food made with rice, lentils, pasta, chickpeas and tomato sauce, topped with crispy fried onions.'
+          }
+        ];
+
+        this.catalog.forEach((dish, idx) => {
+          this.load.image(`dish_${idx}`, dish.image);
+        });
+      }
+
+      create() {
+        this.createBackground();
+        this.buildMenu();
+        this.registerGlobalInputs();
+      }
+
+      createBackground() {
+        const g = this.add.graphics();
+        const width = this.scale.width;
+        const height = this.scale.height;
+        g.fillGradientStyle(0x19f2d3, 0x5ff8e9, 0x2fb0ff, 0x58c3ff, 1);
+        g.fillRect(0, 0, width, height);
+        for (let i = 0; i < 50; i++) {
+          g.fillStyle(0xffffff, Phaser.Math.FloatBetween(0.05, 0.1));
+          const radius = Phaser.Math.Between(20, 80);
+          g.fillCircle(Phaser.Math.Between(-radius, width + radius), Phaser.Math.Between(-radius, height + radius), radius);
+        }
+      }
+
+      buildMenu() {
+        this.menuLayer = this.add.container(0, 0);
+        const centerX = this.scale.width / 2;
+        const centerY = this.scale.height / 2;
+        const title = this.add.text(centerX, centerY - 200, 'World Food Classifier', {
+          fontFamily: 'Segoe UI',
+          fontSize: '56px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const subtitle = this.add.text(centerX, centerY - 90, 'If everything we eat are just Sandwich, Salad, or Soup.', {
+          fontSize: '20px',
+          color: '#ffffff',
+          align: 'center'
+        }).setOrigin(0.5);
+        const startBtn = this.add.rectangle(centerX, centerY + 40, 240, 64, 0x00c389, 1).setStrokeStyle(4, 0x00a277);
+        startBtn.setInteractive({ cursor: 'pointer' });
+        startBtn.on('pointerover', () => startBtn.setFillStyle(0x00dba0));
+        startBtn.on('pointerout', () => startBtn.setFillStyle(0x00c389));
+        startBtn.on('pointerdown', () => this.startGame());
+        const startLabel = this.add.text(centerX, centerY + 40, 'Start Game', {
+          fontSize: '24px',
+          fontWeight: 'bold',
+          color: '#ffffff'
+        }).setOrigin(0.5);
+        this.menuLayer.add([title, subtitle, startBtn, startLabel]);
+      }
+
+      startGame() {
+        if (this.menuLayer) this.menuLayer.setVisible(false);
+        this.gameState = 'playing';
+        this.answers = 0;
+        this.currentIndex = 0;
+        this.answerHistory = [];
+        this.round = 1;
+        this.buildDeck();
+        this.buildHUD();
+        this.showNextDish();
+      }
+
+      buildDeck() {
+        this.deck = Phaser.Utils.Array.Shuffle(this.catalog.map((_, idx) => idx));
+        this.activeDishIdx = this.deck[0];
+      }
+
+      buildHUD() {
+        if (this.hudLayer) this.hudLayer.destroy(true);
+        this.hudLayer = this.add.container(0, 0);
+        this.scoreText = this.add.text(30, 20, 'Answered: 0 / 0', {
+          fontSize: '20px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        });
+        this.progressText = this.add.text(30, 50, 'Exploring world dishes', {
+          fontSize: '16px',
+          color: '#ffffff'
+        });
+        this.hudLayer.add([this.scoreText, this.progressText]);
+
+        const buttons = [
+          { label: 'Sandwich', color: 0xffa000 },
+          { label: 'Soup', color: 0x1e88e5 },
+          { label: 'Salad', color: 0x43a047 }
+        ];
+
+        const layout = this.getLayout();
+        this.choiceButtons = [];
+        const spacing = Math.min(260, this.scale.width / 3);
+        const buttonWidth = Math.min(220, this.scale.width * 0.3);
+        buttons.forEach((btn, i) => {
+          const baseX = layout.centerX + (i - 1) * spacing;
+          const rect = this.add.rectangle(baseX, layout.buttonsY, buttonWidth, 56, btn.color, 0.9).setStrokeStyle(3, 0xffffff, 0.25);
+          rect.setInteractive({ cursor: 'pointer' });
+          rect.on('pointerover', () => rect.setAlpha(1));
+          rect.on('pointerout', () => rect.setAlpha(0.9));
+          rect.on('pointerdown', () => this.handleChoice(btn.label));
+          const text = this.add.text(baseX, layout.buttonsY, btn.label.toUpperCase(), {
+            fontSize: '18px',
+            fontStyle: 'bold',
+            color: '#ffffff'
+          }).setOrigin(0.5);
+          this.hudLayer.add(rect);
+          this.hudLayer.add(text);
+          this.choiceButtons.push(rect);
+        });
+
+        this.updateAnsweredText();
+      }
+
+      updateAnsweredText() {
+        if (this.scoreText) {
+          this.scoreText.setText(`Answered: ${this.answers} / ${this.deck.length || 0}`);
+        }
+      }
+
+      getLayout() {
+        const w = this.scale.width;
+        const h = this.scale.height;
+        return {
+          centerX: w / 2,
+          photoY: h * 0.32,
+          infoY: h * 0.7,
+          infoWidth: Math.min(600, w * 0.9),
+          recipeY: Math.min(h * 0.87, h - 120),
+          buttonsY: Math.min(h - 60, h * 0.93),
+          feedbackY: h * 0.16,
+          nextButtonX: Math.min(w - 120, w * 0.88),
+          nextButtonY: Math.max(60, h * 0.12)
+        };
+      }
+
+      formatCrowdStats(dish) {
+        this.ensureVoteRecord(dish.id);
+        const record = this.voteStore[dish.id];
+        if (!record.total) {
+          return 'Community responses • be the first to answer!';
+        }
+        const entries = ['Sandwich', 'Soup', 'Salad'].map(label => {
+          const count = record[label] || 0;
+          return `${label} ${count}`;
+        });
+        return `Community responses • ${entries.join(' | ')} (${record.total} total)`;
+      }
+
+      showNextDish() {
+        if (this.cardContainer) this.cardContainer.destroy(true);
+        this.nextButtonElements = null;
+        this.setChoicesEnabled(true);
+        this.waitingForNext = false;
+        if (this.currentIndex >= this.deck.length) {
+          this.showResults();
+          return;
+        }
+
+        this.setChoicesEnabled(true);
+        this.waitingForNext = false;
+        this.nextButtonElements = null;
+
+        const dishIndex = this.deck[this.currentIndex];
+        this.activeDishIdx = dishIndex;
+        const dish = this.catalog[dishIndex];
+        this.ensureVoteRecord(dish.id);
+
+        this.progressText.setText('Enjoy the story behind each bite');
+
+        const layout = this.getLayout();
+        this.currentLayout = layout;
+
+        this.cardContainer = this.add.container(0, 0);
+        const frameRadius = 135;
+        const halo = this.add.circle(layout.centerX, layout.photoY + 10, frameRadius + 30, 0xffffff, 0.06);
+        const plate = this.add.circle(layout.centerX, layout.photoY, frameRadius, 0xffffff, 0.12).setStrokeStyle(2, 0xffffff, 0.25);
+        this.cardContainer.add([halo, plate]);
+
+        if (this.textures.exists(`dish_${dishIndex}`)) {
+          const photo = this.add.image(layout.centerX, layout.photoY, `dish_${dishIndex}`);
+          const source = this.textures.get(`dish_${dishIndex}`).getSourceImage();
+          const targetSize = (frameRadius - 12) * 2;
+          const coverScale = Math.max(targetSize / source.width, targetSize / source.height);
+          photo.setScale(coverScale);
+          const maskShape = this.add.graphics();
+          maskShape.fillStyle(0xffffff).fillCircle(layout.centerX, layout.photoY, frameRadius - 12);
+          const mask = maskShape.createGeometryMask();
+          maskShape.setVisible(false);
+          photo.setMask(mask);
+          this.cardContainer.add(photo);
+        } else {
+          const fallback = this.add.circle(layout.centerX, layout.photoY, frameRadius - 12, dish.color || 0x999999, 0.85);
+          this.cardContainer.add(fallback);
+        }
+        
+        const infoPanel = this.add.rectangle(layout.centerX, layout.infoY, layout.infoWidth, 170, 0x020812, 0.88)
+          .setStrokeStyle(2, 0xffffff, 0.15);
+        const name = this.add.text(layout.centerX, layout.infoY - 45, dish.name, {
+          fontSize: '36px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const detailBtnX = Math.min(layout.centerX + layout.infoWidth / 2 - 70, this.scale.width - 90);
+        const detailBtnY = layout.infoY - 45;
+        const detailButton = this.add.rectangle(detailBtnX, detailBtnY, 130, 34, 0xbd4de4, 0.9)
+          .setStrokeStyle(2, 0xffffff, 0.3);
+        detailButton.setInteractive({ cursor: 'pointer' });
+        detailButton.on('pointerover', () => detailButton.setAlpha(1));
+        detailButton.on('pointerout', () => detailButton.setAlpha(0.9));
+        detailButton.on('pointerdown', () => this.openDetails(dish));
+        const detailLabel = this.add.text(detailBtnX, detailBtnY, 'Dish Detail', {
+          fontSize: '14px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const origin = this.add.text(layout.centerX, layout.infoY - 5, `Origin: ${dish.country || 'Unknown'}`, {
+          fontSize: '20px',
+          color: '#c0ccf5',
+          fontStyle: 'italic'
+        }).setOrigin(0.5);
+        this.crowdText = this.add.text(layout.centerX, layout.infoY + 35, ' ', {
+            fontSize: '16px',
+            color: '#9fb2ff',
+            align: 'center',
+            wordWrap: { width: layout.infoWidth - 60 }
+          }).setOrigin(0.5);
+        if (this.crowdText) {
+          this.crowdText.setVisible(false);
+        }
+        this.cardContainer.add([infoPanel, name, detailButton, detailLabel, origin, this.crowdText]);
+      }
+
+      handleChoice(category) {
+        if (this.gameState !== 'playing' || this.waitingForNext) return;
+        const dish = this.catalog[this.activeDishIdx];
+        this.answerHistory.push({ dish: dish.name, choice: category });
+        this.answers++;
+        this.updateAnsweredText();
+        this.recordVote(dish.id, category);
+        if (this.crowdText) {
+          this.crowdText.setVisible(true);
+          this.crowdText.setText(this.formatCrowdStats(dish));
+        }
+        this.setChoicesEnabled(false);
+        this.waitingForNext = true;
+        this.showNextButton();
+      }
+
+      openDetails(dish) {
+        if (this.detailDialog) this.detailDialog.destroy(true);
+        this.gameState = 'dialogue';
+
+        this.detailDialog = this.add.container(0, 0);
+        const centerX = this.scale.width / 2;
+        const centerY = this.scale.height / 2;
+        const panel = this.add.rectangle(centerX, centerY, 640, 380, 0x05070c, 0.92).setStrokeStyle(3, 0xffffff, 0.4);
+        const title = this.add.text(centerX, centerY - 120, `${dish.name} Detail`, {
+          fontSize: '32px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const body = this.add.text(centerX, centerY, dish.description || 'Fun fact unavailable.', {
+          fontSize: '18px',
+          color: '#e0e5ff',
+          align: 'center',
+          wordWrap: { width: 560 }
+        }).setOrigin(0.5);
+        const closeBtn = this.add.rectangle(centerX, centerY + 120, 160, 44, 0xff7043, 0.95).setStrokeStyle(2, 0xffffff, 0.4);
+        closeBtn.setInteractive({ cursor: 'pointer' });
+        closeBtn.on('pointerdown', () => this.closeDetails());
+        const closeLabel = this.add.text(centerX, centerY + 120, 'Close', {
+          fontSize: '18px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        this.detailDialog.add([panel, title, body, closeBtn, closeLabel]);
+      }
+
+      closeDetails() {
+        if (this.detailDialog) {
+          this.detailDialog.destroy(true);
+          this.detailDialog = null;
+        }
+        this.gameState = 'playing';
+      }
+
+      showResults() {
+        this.gameState = 'results';
+        if (this.cardContainer) this.cardContainer.destroy(true);
+        if (this.resultsLayer) this.resultsLayer.destroy(true);
+
+        this.resultsLayer = this.add.container(0, 0);
+        const centerX = this.scale.width / 2;
+        const centerY = this.scale.height / 2;
+        const panel = this.add.rectangle(centerX, centerY, 640, 380, 0x05070c, 0.92).setStrokeStyle(3, 0xffffff, 0.4);
+        const title = this.add.text(centerX, centerY - 130, 'Round Complete', {
+          fontSize: '40px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        const stats = this.add.text(centerX, centerY - 40, `You explored ${this.answers} dishes this round.\nThanks for learning more world foods!`, {
+          fontSize: '20px',
+          color: '#e0e5ff',
+          align: 'center'
+        }).setOrigin(0.5);
+        const playAgainBtn = this.add.rectangle(centerX, centerY + 80, 220, 56, 0x00c389, 0.95).setStrokeStyle(2, 0xffffff, 0.5);
+        playAgainBtn.setInteractive({ cursor: 'pointer' });
+        playAgainBtn.on('pointerdown', () => this.playAnotherRound());
+        const playLabel = this.add.text(centerX, centerY + 80, 'Play Again', {
+          fontSize: '20px',
+          color: '#ffffff',
+          fontStyle: 'bold'
+        }).setOrigin(0.5);
+        this.resultsLayer.add([panel, title, stats, playAgainBtn, playLabel]);
+      }
+
+      playAnotherRound() {
+        if (this.resultsLayer) this.resultsLayer.destroy(true);
+        this.round++;
+        this.currentIndex = 0;
+        this.answers = 0;
+        this.answerHistory = [];
+        this.buildDeck();
+        this.updateAnsweredText();
+        this.showNextDish();
+        this.gameState = 'playing';
+      }
+
+      registerGlobalInputs() {
+        this.input.keyboard.on('keydown-ESC', () => {
+          if (this.gameState === 'dialogue') {
+            this.closeDetails();
+          }
+        });
+      }
+
+      setChoicesEnabled(enabled) {
+        if (!this.choiceButtons) return;
+        this.choiceButtons.forEach(btn => {
+          if (enabled) {
+            if (!btn.input || !btn.input.enabled) {
+              btn.setInteractive({ cursor: 'pointer' });
+            }
+          } else {
+            btn.disableInteractive();
+          }
+        });
+      }
+
+      showNextButton() {
+        if (this.nextButtonElements || !this.cardContainer) return;
+        const layout = this.currentLayout || this.getLayout();
+        const btn = this.add.rectangle(layout.nextButtonX, layout.nextButtonY, 180, 40, 0x00c389, 0.9).setStrokeStyle(2, 0xffffff, 0.3);
+        btn.setInteractive({ cursor: 'pointer' });
+        btn.on('pointerdown', () => this.advanceDish());
+        const label = this.add.text(layout.nextButtonX, layout.nextButtonY, 'Next Dish', {
+          fontSize: '18px',
+          fontStyle: 'bold',
+          color: '#ffffff'
+        }).setOrigin(0.5);
+        this.cardContainer.add([btn, label]);
+        this.nextButtonElements = { btn, label };
+      }
+
+      advanceDish() {
+        if (!this.waitingForNext) return;
+        this.waitingForNext = false;
+        this.currentIndex++;
+        this.showNextDish();
+      }
+
+      ensureVoteRecord(id) {
+        if (!this.voteStore) this.voteStore = {};
+        if (!this.voteStore[id]) {
+          this.voteStore[id] = { Sandwich: 0, Soup: 0, Salad: 0, total: 0 };
+        }
+      }
+
+      recordVote(id, category) {
+        this.ensureVoteRecord(id);
+        const normalized = category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
+        const record = this.voteStore[id];
+        if (record[normalized] === undefined) record[normalized] = 0;
+        record[normalized] += 1;
+        record.total = (record.total || 0) + 1;
+        this.saveVotes();
+      }
+
+      loadVotes() {
+        if (typeof window === 'undefined' || !window.localStorage) return {};
+        try {
+          const raw = window.localStorage.getItem(this.metadataKey);
+          return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+          console.warn('Unable to load stored votes', err);
+          return {};
+        }
+      }
+
+      saveVotes() {
+        if (typeof window === 'undefined' || !window.localStorage) return;
+        try {
+          window.localStorage.setItem(this.metadataKey, JSON.stringify(this.voteStore));
+        } catch (err) {
+          console.warn('Unable to save votes', err);
+        }
+      }
+
+    }
+
+    const config = {
+      type: Phaser.AUTO,
+      width: 960,
+      height: 640,
+      parent: 'game-container',
+      scene: [FoodScene],
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+      }
+    };
+
+    new Phaser.Game(config);
+  </script>
+</body>
+</html>
